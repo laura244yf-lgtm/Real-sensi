@@ -1,0 +1,28 @@
+name: Windows RDP via Tailscale
+
+on:
+  workflow_dispatch:
+
+jobs:
+  rdp:
+    runs-on: windows-latest
+    steps:
+      - name: Instalar e conectar Tailscale
+        run: |
+          Invoke-WebRequest -Uri "https://tailscale.com" -OutFile "tailscale.msi"
+          Start-Process msiexec.exe -Wait -ArgumentList '/I tailscale.msi /quiet'
+          & "C:\Program Files\Tailscale\tailscale.exe" up --authkey=${{ secrets.TAILSCALE_AUTHKEY }} --hostname=github-rdp
+
+      - name: Habilitar RDP e configurar senha
+        run: |
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -name "fDenyTSConnections" -Value 0
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' -name "UserAuthentication" -Value 1
+          Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+          $pass = ConvertTo-SecureString "SenhaForte@2026!" -AsPlainText -Force
+          Get-LocalUser -Name "runneradmin" | Set-LocalUser -Password $pass
+
+      - name: Exibir IP do Tailscale e manter sessão ativa
+        run: |
+          Write-Host "IP para conexao:"
+          & "C:\Program Files\Tailscale\tailscale.exe" ip -4
+          Start-Sleep -Seconds 21000
